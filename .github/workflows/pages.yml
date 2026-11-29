@@ -1,0 +1,39 @@
+# Terbitkan halaman aplikasi HP dari rilis web terbaru (lampiran ays-web-*.zip). Dipicu oleh tools/publish_web.py.
+# Rilis desktop (desktop-*) di repo yang sama diabaikan.
+name: Terbitkan rilis ke GitHub Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Ambil rilis web terbaru
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # tag web-YYYYMMDD-HHMM: urutan nama = urutan waktu
+          TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName \
+                --jq '[.[].tagName | select(startswith("web-"))] | sort | last')
+          echo "Rilis web: $TAG"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'ays-web-*.zip' --dir dl
+          mkdir site && unzip -q dl/*.zip -d site
+          ls site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
